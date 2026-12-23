@@ -1,13 +1,14 @@
 # File Constellation
 
-Browse a local folder as a curved wall of file previews. Start with the demo or choose a folder. The app scans up to 4,000 visible files, skips hidden names and symlinks, and keeps file contents on your computer.
+Browse a local folder as a 360° ring of file previews. Start with the demo or choose a folder. The app scans up to 4,000 visible files, skips hidden names and symlinks, and keeps file contents on your computer.
 
 ## Exploring a folder
 
 - Read snippets and see image thumbnails directly on the cards. Select a file for a larger preview, then press Escape to close it.
-- Select a folder to enter it. Click the back arrow or press Backspace to go up. Page Up and Page Down switch pages.
-- Move with WASD or the arrow keys. Drag left or right to turn, scroll to zoom, press Space to jump and R to reset.
-- Toggle FX to switch off drifting particles and shooting stars. The turtle walks independently across the landscape.
+- Click a folder or walk toward it to enter. The previous ring fades behind the new one. Lines connect each visible item to its folder. Click the back arrow or press Backspace to go up. Page Up and Page Down switch pages.
+- Walk with WASD or the up and down arrows. Turn with Q/E, the left and right arrows or a drag. Click a colored dot on the map to face an item. Scroll to zoom, press Space to jump and R to reset.
+- Press F11 to toggle fullscreen. Choose Twilight, Aurora, Sunrise or Deep space in the atmosphere menu. Your choice is saved on this device.
+- Toggle FX to switch off drifting particles and shooting stars. The turtle carries a sleeping cat across the landscape.
 
 Rust generates thumbnails for PNG, JPEG, GIF (first frame) and WebP files. Image reads stop at 10 MB and decoding has size limits. Text and source previews read up to 1 KiB on a card or 32 KiB in the detail view. Other file types show their extension and size.
 
@@ -17,7 +18,7 @@ The builds are not signed by a paid certificate, so Windows and macOS will warn 
 
 ## Publish a release
 
-Push a new version tag such as `v0.1.2`. GitHub Actions creates a published release or uses the existing one, builds the tagged source with the version from the tag, and uploads Windows, macOS and Linux installers. To rebuild an existing release, select **Actions → Release → Run workflow** on main and enter its tag.
+Push a new version tag such as `v0.1.3`. GitHub Actions creates a published release or uses the existing one, builds the tagged source with the version from the tag, and uploads Windows, macOS and Linux installers. To rebuild an existing release, select **Actions → Release → Run workflow** on main and enter its tag.
 
 ## Run from source
 Install current stable Rust with rustup, Node.js and the [Tauri prerequisites](https://tauri.app/start/prerequisites/), then:

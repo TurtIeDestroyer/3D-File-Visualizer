@@ -92,11 +92,20 @@ async fn read_preview(
     .map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+fn fullscreen(window: tauri::WebviewWindow, enabled: bool) -> Result<(), String> {
+    window.set_fullscreen(enabled).map_err(|e| e.to_string())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Root::default())
-        .invoke_handler(tauri::generate_handler![pick_folder, read_preview])
+        .invoke_handler(tauri::generate_handler![
+            pick_folder,
+            read_preview,
+            fullscreen
+        ])
         .run(tauri::generate_context!())
         .expect("failed to start File Constellation");
 }

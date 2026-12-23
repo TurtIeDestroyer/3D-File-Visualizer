@@ -84,25 +84,82 @@ export function resize() {
     canvas.getContext("2d").scale(ratio, ratio);
   }
   const c = sky.getContext("2d");
+  const theme = document.querySelector("#theme").value;
+  const [night, mid, glow, light, ridge, base, water] = {
+    violet: [
+      "#06071c",
+      "#251958",
+      "#a559bf",
+      "#fd93ae",
+      "#613c92",
+      "#382459",
+      "#49347b",
+    ],
+    aurora: [
+      "#041329",
+      "#073945",
+      "#228e89",
+      "#88ffdb",
+      "#1d6370",
+      "#0b3847",
+      "#0e5969",
+    ],
+    dawn: [
+      "#211535",
+      "#793657",
+      "#f07a65",
+      "#ffe786",
+      "#a94c56",
+      "#562647",
+      "#8e4359",
+    ],
+    void: [
+      "#01040f",
+      "#060f23",
+      "#122751",
+      "#34476f",
+      "#101d39",
+      "#0a1326",
+      "#0c192e",
+    ],
+  }[theme];
   gradient(c, h, [
-    [0, "#06071c"],
-    [0.42, "#251958"],
-    [0.71, "#a559bf"],
-    [0.77, "#fd93ae"],
-    [0.8, "#41266b"],
-    [1, "#090a22"],
+    [0, night],
+    [0.42, mid],
+    [0.71, glow],
+    [0.77, light],
+    [0.8, base],
+    [1, night],
   ]);
+  if (theme === "aurora") {
+    for (let i = 0; i < w; i += 2) {
+      const y =
+        h *
+        (0.25 + 0.09 * Math.sin((i / w) * 8) + 0.035 * Math.cos((i / w) * 20));
+      const ray = c.createLinearGradient(0, y - h * 0.25, 0, y + h * 0.09);
+      ray.addColorStop(0, "#52ffed00");
+      ray.addColorStop(0.7, "#52ffed35");
+      ray.addColorStop(1, "#52ffed00");
+      c.fillStyle = ray;
+      c.fillRect(i, 0, 2, h);
+    }
+  }
+  if (theme === "dawn") circle(c, w * 0.73, h * 0.69, h * 0.085, light);
+  if (theme === "void") {
+    circle(c, w * 0.18, h * 0.28, h * 0.085, "#c6def8");
+    circle(c, w * 0.18 + h * 0.024, h * 0.26, h * 0.084, "#060e20");
+  }
   for (const [x, y, s] of stars)
     circle(c, x * w, y * h * 0.74, s * 0.21, "#eee9ffaa");
-  mountains(c, w, h, 0.73, 0.041, "#613c92", 2);
-  mountains(c, w, h, 0.77, 0.038, "#382459", 5);
+  mountains(c, w, h, 0.73, 0.041, ridge, 2);
+  mountains(c, w, h, 0.77, 0.038, base, 5);
   const horizon = h * 0.795;
   c.save();
   c.translate(0, horizon);
   gradient(c, h - horizon, [
-    [0, "#49347b"],
-    [0.32, "#221b51"],
-    [1, "#090a20"],
+    [0, water],
+    [0.32, base],
+    [1, night],
   ]);
   c.strokeStyle = "#ab8aff36";
   c.beginPath();
@@ -131,7 +188,22 @@ const shell = [
   "   daaaaaaaaaddddd ",
   "    ddddddddd      ",
 ];
+const loaf = [
+  "        d     d ",
+  "       dod   dod",
+  "   ddddooodddood",
+  "  dootoootootoood",
+  " doottoooooooooood",
+  "dootooooDDoooDDod",
+  "dooooooocccpcccod",
+  " dtttooccccccccd",
+  "  ddddddddddddd ",
+];
 const colors = {
+  o: "#ffae55",
+  t: "#d86a32",
+  c: "#fff0cd",
+  p: "#f58289",
   D: "#0c1530",
   d: "#132442",
   g: "#249887",
@@ -157,6 +229,14 @@ function turtle(x, y, scale, phase) {
     g.fillRect(px + 0.5, py, 2, 3.5);
   }
   g.translate(-9, -12 + Math.sin(phase * 2) * 0.24);
+  loaf.forEach((row, j) =>
+    [...row].forEach((key, i) => {
+      if (colors[key]) {
+        g.fillStyle = colors[key];
+        g.fillRect(i, j - 8, 1.05, 1.05);
+      }
+    }),
+  );
   shell.forEach((row, j) =>
     [...row].forEach((key, i) => {
       if (colors[key]) {
@@ -196,6 +276,6 @@ export function animate(t, f, fx) {
     }
   }
   const x = w * (0.5 + f[4] / 1240),
-    y = h * (0.84 + f[5] / 900) + f[1] * 0.26;
+    y = h * (0.856 + f[5] / 1200) + f[1] * 0.26;
   turtle(x, y, f[6] * Math.min(5, h / 178) * (1 + f[5] / 180), f[7]);
 }

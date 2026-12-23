@@ -1,7 +1,6 @@
 import { resize, animate, landscape } from "./art.js";
 const $ = (s) => document.querySelector(s);
 const world = $("#world"),
-  stage = $("#stage"),
   dialog = $("dialog"),
   keys = new Set();
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
@@ -12,8 +11,8 @@ const scene = instance.exports;
 scene.init(Math.random() * 4294967296);
 let folder,
   page = 0,
-  cols,
-  scale,
+  nodes = [],
+  ghosts = [],
   fx = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 let cards = [],
   pending = [],
@@ -132,6 +131,24 @@ function select(node) {
   keys.clear();
   pump();
 }
+const accents = {
+  PY: "#69baff",
+  JS: "#ffe568",
+  JSX: "#ffe568",
+  TS: "#50caff",
+  TSX: "#50caff",
+  RS: "#ff926a",
+  HTML: "#ff8064",
+  CSS: "#ce9cff",
+  JSON: "#a4ef84",
+  MD: "#d2b2ff",
+  TXT: "#b0c9fa",
+  PDF: "#ff667d",
+  CSV: "#59e59e",
+  ZIP: "#fba1d7",
+  GO: "#5dddf3",
+  JAVA: "#fc9264",
+};
 function card(node) {
   const type = kind(node),
     ext =
@@ -144,9 +161,10 @@ function card(node) {
   button.title = node.name;
   button.style.setProperty(
     "--accent",
-    { image: "#78efe1", folder: "#ffcb80", text: "#bea6ff", file: "#ff95c6" }[
-      type
-    ],
+    accents[ext] ??
+      { image: "#78efe1", folder: "#ffcb80", text: "#bea6ff", file: "#ff95c6" }[
+        type
+      ],
   );
   const face = add(button, "span", "", "face"),
     box = add(face, "span", "", "preview");
@@ -170,10 +188,23 @@ function card(node) {
   return button;
 }
 function show(dir, start = 0) {
+  keys.clear();
+  jumping = false;
+  zoom = 1;
+  points = [];
+  lastView = "";
+  if (dir.parent === folder && folder) {
+    ghosts = cards;
+    $("#ghosts").replaceChildren(...ghosts);
+  } else if (dir !== folder) {
+    ghosts = [];
+    $("#ghosts").replaceChildren();
+  }
   folder = dir;
+  $("#hub").textContent = dir.name;
   scene.home();
   const items = [...dir.children.values()];
-  const capacity = cols * 2,
+  const capacity = 12,
     pages = Math.max(1, Math.ceil(items.length / capacity));
   page = Math.max(0, Math.min(start, pages - 1));
   const names = [];
@@ -191,7 +222,19 @@ function show(dir, start = 0) {
   $("#next").disabled = page === pages - 1;
   world.replaceChildren();
   pending = [];
-  cards = items.slice(page * capacity, (page + 1) * capacity).map(card);
+  nodes = items.slice(page * capacity, (page + 1) * capacity);
+  cards = nodes.map(card);
+  map.replaceChildren(document.createElement("i"));
+  cards.forEach((button, i) => {
+    const dot = add(map, "button");
+    dot.style.setProperty(
+      "--accent",
+      button.style.getPropertyValue("--accent"),
+    );
+    dot.title = "Face " + nodes[i].name;
+    dot.setAttribute("aria-label", dot.title);
+    dot.onclick = () => scene.focus(i, cards.length);
+  });
   pump();
   if (!items.length) notice("No visible files in this folder");
   if (fx) world.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280 });
@@ -222,22 +265,86 @@ $("#back").onclick = () => {
   if (folder.parent) show(folder.parent, folder.parent.page);
 };
 $("#close").onclick = () => dialog.close();
-dialog.onclose = () => $("section").replaceChildren();
+function expand(enabled) {
+  dialog.classList.toggle("expanded", enabled);
+  $("#expand").textContent = enabled ? "Restore" : "Expand";
+  $("#expand").setAttribute("aria-pressed", enabled);
+}
+$("#expand").onclick = () => expand(!dialog.classList.contains("expanded"));
+dialog.onclose = () => {
+  expand(false);
+  $("section").replaceChildren();
+};
 dialog.onclick = (e) => {
   if (e.target === dialog) dialog.close();
 };
-$("#reset").onclick = () => scene.home();
 $("#jump").onclick = () => (jumping = true);
 $("#fx").setAttribute("aria-pressed", fx);
 $("#fx").onclick = () => $("#fx").setAttribute("aria-pressed", (fx = !fx));
+const main = $("main"),
+  map = $("#map"),
+  links = $("#links").getContext("2d");
+let zoom = 1,
+  full = false,
+  points = [],
+  lastView = "";
+function setFull(value) {
+  full = value;
+  $("#full").setAttribute("aria-pressed", value);
+  $("#full").title = value ? "Exit fullscreen (F11)" : "Fullscreen (F11)";
+}
+$("#full").onclick = async () => {
+  try {
+    if (window.__TAURI__) {
+      await invoke("fullscreen", { enabled: !full });
+      setFull(!full);
+    } else if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    notice("Fullscreen unavailable");
+  }
+};
+document.onfullscreenchange = () => setFull(!!document.fullscreenElement);
+const theme = $("#theme");
+if ([...theme.options].some((o) => o.value === localStorage.atmosphere))
+  theme.value = localStorage.atmosphere;
+theme.onchange = () => {
+  localStorage.atmosphere = theme.value;
+  resize();
+  theme.blur();
+};
+function stepTurn(direction) {
+  if (!cards.length) return;
+  const sorted = points
+    .map(([angle], i) => ({
+      i,
+      delta: (direction * angle + Math.PI * 2) % (Math.PI * 2),
+    }))
+    .filter((p) => p.delta > 0.02)
+    .sort((a, b) => a.delta - b.delta);
+  scene.focus(sorted[0]?.i ?? 0, cards.length);
+}
+$("#left").onclick = () => stepTurn(-1);
+$("#right").onclick = () => stepTurn(1);
+$("#reset").onclick = () => {
+  scene.home();
+  zoom = 1;
+};
 addEventListener("keydown", (e) => {
-  if (dialog.open || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.code === "F11" || (e.code === "Escape" && full && !dialog.open)) {
+    e.preventDefault();
+    if (!e.repeat) $("#full").click();
+    return;
+  }
+  if (dialog.open || e.altKey || e.ctrlKey || e.metaKey || e.target === theme)
+    return;
+  if (e.code === "Space") e.preventDefault();
+  if (e.repeat) return;
   keys.add(e.code);
   if (e.code === "Space") {
-    e.preventDefault();
-    if (!e.repeat) jumping = true;
+    jumping = true;
   }
-  if (e.code === "KeyR") scene.home();
+  if (e.code === "KeyR") $("#reset").click();
   if (e.code === "Backspace") $("#back").click();
   if (e.code === "PageDown") $("#next").click();
   if (e.code === "PageUp") $("#prev").click();
@@ -247,79 +354,126 @@ addEventListener("blur", () => {
   keys.clear();
   drag = null;
 });
-const main = $("main");
 main.onpointerdown = (e) => {
+  if (e.target.closest("#map,#left,#right")) return;
   drag = { x: e.clientX, last: e.clientX, y: e.clientY, moved: false };
   e.target.setPointerCapture(e.pointerId);
 };
 main.onpointermove = (e) => {
   if (!drag || !e.buttons) return;
   drag.moved ||= Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5;
-  if (drag.moved) scene.move_by(0, 0, (e.clientX - drag.last) * 0.11);
+  if (drag.moved) scene.look((drag.last - e.clientX) * 0.005);
   drag.last = e.clientX;
 };
 main.onwheel = (e) =>
-  scene.move_by(
-    0,
-    -Math.sign(e.deltaY) *
-      Math.min(90, Math.abs(e.deltaY) * (e.deltaMode ? 24 : 0.8)),
-    0,
-  );
+  (zoom = Math.max(
+    0.74,
+    Math.min(1.7, zoom * Math.exp(-e.deltaY * (e.deltaMode ? 0.04 : 0.001))),
+  ));
 function fit() {
   resize();
-  const old = cols;
-  cols = innerWidth < 700 ? 2 : 4;
-  scale = Math.max(
-    0.15,
-    Math.min(
-      innerWidth / (cols * 281),
-      (innerHeight * 0.49 - (innerHeight <= 650 ? 110 : 145)) / 215,
-      (innerHeight * 0.3) / 215,
-      1.65,
-    ),
-  );
-  stage.style.transform = "scale(" + scale + ")";
-  if (folder && old !== cols) show(folder, Math.floor((page * old) / cols));
+  const ratio = Math.min(devicePixelRatio, 2);
+  links.canvas.width = innerWidth * ratio;
+  links.canvas.height = innerHeight * ratio;
+  links.scale(ratio, ratio);
+  lastView = "";
 }
-function frame(ms) {
-  const held = (a, b) => Number(keys.has(a) || keys.has(b));
-  const ptr = scene.frame(
-    (ms - previous) / 1000,
-    held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft"),
-    held("KeyW", "ArrowUp") - held("KeyS", "ArrowDown"),
-    +jumping,
-    cards.length,
-    cols,
-  );
-  const f = new Float32Array(scene.memory.buffer, ptr, 40);
-  previous = ms;
-  jumping = false;
-  const transform =
-    "translate3d(" +
-    -f[0] +
-    "px," +
-    f[1] +
-    "px," +
-    f[2] +
-    "px) rotateY(" +
-    f[3] +
-    "deg)";
-  if (world.style.transform !== transform) world.style.transform = transform;
-  cards.forEach((card, i) => {
-    if (card.style.transform) return;
-    const [x, y, z, angle] = f.subarray(8 + i * 4, 12 + i * 4);
-    card.style.transform =
-      "translate3d(" +
+function render(f) {
+  const w = innerWidth,
+    h = innerHeight,
+    n = cards.length;
+  const view = [f[0], f[1], f[2], f[3], zoom].join();
+  if (view === lastView) return;
+  lastView = view;
+  points = cards.map((_, i) => f.subarray(8 + i * 4, 12 + i * 4));
+  const radius = map.clientWidth * 0.4;
+  const player = map.firstElementChild;
+  player.style.transform = "translate(-50%,-50%) rotate(" + f[3] + "rad)";
+  player.style.left = map.clientWidth / 2 + (radius * f[0]) / 540 + "px";
+  player.style.top = map.clientHeight / 2 - (radius * f[2]) / 540 + "px";
+  links.clearRect(0, 0, w, h);
+  const center = w / 2,
+    hub = h * 0.26;
+  // Project world bearings onto a panoramic strip, wrapping behind the camera.
+  const spread = Math.min(Math.max(n, 6), 12);
+  const unit = Math.min(w / (w < 700 ? 1.55 : 3.75), h * 0.4) * zoom;
+  const spacing = (unit * spread) / (2 * Math.PI);
+  function project(el, a, d, ghost) {
+    const x = center + a * spacing;
+    const scale =
+      (unit / 265) *
+      Math.min(1.42, Math.pow(540 / d, 0.72)) *
+      (ghost ? 0.64 : 1);
+    const y =
+      h * (ghost ? 0.358 : 0.53) -
+      Math.min(1, a * a * 0.44) * h * 0.06 +
+      f[1] * 0.62;
+    el.hidden =
+      Math.abs(x - center) > center + 110 * scale || Math.abs(a) > 2.7;
+    if (el.hidden) return;
+    el.style.transform =
+      "translate(" +
       x +
       "px," +
       y +
-      "px," +
-      z +
-      "px) rotateY(" +
-      angle +
-      "deg)";
+      "px) perspective(900px) rotateY(" +
+      -a * 19 +
+      "deg) scale(" +
+      scale +
+      ")";
+    el.style.zIndex = Math.round(1100 - d);
+    if (ghost) return;
+    const color = el.style.getPropertyValue("--accent");
+    const end = y - 94 * scale;
+    const grad = links.createLinearGradient(center, hub, x, end);
+    grad.addColorStop(0, "#ccc0ff");
+    grad.addColorStop(1, color);
+    links.strokeStyle = grad;
+    links.lineWidth = 1.6;
+    links.beginPath();
+    links.moveTo(center, hub);
+    links.bezierCurveTo(center + (x - center) * 0.44, hub, x, hub, x, end);
+    links.stroke();
+    links.fillStyle = color;
+    links.beginPath();
+    links.arc(x, end, 4, 0, Math.PI * 2);
+    links.fill();
+  }
+  points.forEach(([a, d, x, z], i) => {
+    const dot = map.children[i + 1];
+    dot.style.left = 50 + (x / 540) * 40 + "%";
+    dot.style.top = 50 - (z / 540) * 40 + "%";
+    project(cards[i], a, d, false);
   });
+  ghosts.forEach((el, i) => {
+    const a = (2 * Math.PI * (i + 0.5)) / ghosts.length - f[3];
+    project(el, Math.atan2(Math.sin(a), Math.cos(a)), 540, true);
+  });
+}
+function frame(ms) {
+  const held = (a, b) => Number(keys.has(a) || keys.has(b));
+  const right = held("KeyD") - held("KeyA"),
+    forward = held("KeyW", "ArrowUp") - held("KeyS", "ArrowDown");
+  const turn = held("KeyE", "ArrowRight") - held("KeyQ", "ArrowLeft");
+  const ptr = scene.frame(
+    (ms - previous) / 1000,
+    right,
+    forward,
+    +jumping,
+    cards.length,
+    turn,
+  );
+  const f = new Float32Array(scene.memory.buffer, ptr, 56);
+  previous = ms;
+  jumping = false;
+  render(f);
   animate(ms / 1000, f, fx);
+  if ((right || forward) && !dialog.open) {
+    const hit = points.findIndex(
+      ([, distance], i) => distance < 116 && nodes[i].children,
+    );
+    if (hit >= 0) select(nodes[hit]);
+  }
   requestAnimationFrame(frame);
 }
 addEventListener("resize", fit);
@@ -328,6 +482,11 @@ show(
   tree({
     name: "Demo",
     files: [
+      {
+        rel: "Projects/sky.py",
+        demo: "from math import sin\n\ndef tide(t):\n    return sin(t)",
+      },
+      { rel: "Projects/Sketches/Sunset.png", demo: landscape(0) },
       { rel: "Sunset.png", demo: landscape(0) },
       {
         rel: "Field notes.md",
@@ -348,6 +507,16 @@ show(
       { rel: "Journal/January.md", demo: "A new year." },
       { rel: "Journal/February.md", demo: "Snow on the trail." },
       { rel: "Journal/March.md", demo: "First signs of spring." },
+      {
+        rel: "stars.py",
+        demo: "import random\n\nfor i in range(120):\n    star(random.random())",
+      },
+      {
+        rel: "colors.css",
+        demo: ":root {\n  --sky: #0e1025;\n  --stars: #fff;\n}",
+      },
+      { rel: "orbit.js", demo: "const radius = 540;\nconst x = Math.sin(t);" },
+      { rel: "Lake.png", demo: landscape(1) },
       {
         rel: "Palette.txt",
         demo: "Midnight    #090921\nLavender    #BCA8FF\nSeafoam     #78EFE1\nApricot     #FFCB80",

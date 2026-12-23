@@ -1,4 +1,13 @@
-// The scene runs locally in the webview. All coordinates use a 1200 x 800 stage.
+use std::f32::consts::{PI, TAU};
+const RADIUS: f32 = 540.;
+const CAPACITY: usize = 12;
+fn wrap(angle: f32) -> f32 {
+    (angle + PI).rem_euclid(TAU) - PI
+}
+fn position(i: usize, n: usize) -> (f32, f32) {
+    let a = TAU * i as f32 / n as f32;
+    (RADIUS * a.sin(), RADIUS * a.cos())
+}
 use std::cell::RefCell;
 #[derive(Default)]
 struct Scene {
@@ -33,8 +42,13 @@ impl Scene {
         self.speed = 0.;
     }
     fn step(&mut self, dt: f32, right: f32, forward: f32, jump: bool) {
-        self.x = (self.x + right * dt * 360.).clamp(-450., 450.);
-        self.z = (self.z + forward * dt * 380.).clamp(-500., 460.);
+        let (sin, cos) = self.yaw.sin_cos();
+        let stride = dt * 300. / right.hypot(forward).max(1.);
+        self.x += (forward * sin + right * cos) * stride;
+        self.z += (forward * cos - right * sin) * stride;
+        let scale = (self.x.hypot(self.z) / (RADIUS - 60.)).max(1.);
+        self.x /= scale;
+        self.z /= scale;
         if jump && self.y == 0. {
             self.speed = 640.;
         }
@@ -55,10 +69,10 @@ impl Scene {
         self.stride += distance * 0.095;
     }
 }
-// Camera, turtle transform, then x/y/z and rotation for each preview.
+// Camera, turtle transform, then bearing, distance and world position per item.
 thread_local! {
     static WORLD:RefCell<Scene>=RefCell::new(Scene::default());
-    static FRAME:RefCell<[f32;40]>=const {RefCell::new([0.;40])};
+    static FRAME:RefCell<[f32;8+4*CAPACITY]>=const {RefCell::new([0.;8+4*CAPACITY])};
 }
 #[no_mangle]
 pub extern "C" fn init(seed: u32) {
@@ -69,12 +83,15 @@ pub extern "C" fn init(seed: u32) {
     });
 }
 #[no_mangle]
-pub extern "C" fn move_by(dx: f32, dz: f32, angle: f32) {
-    WORLD.with_borrow_mut(|s| {
-        s.x = (s.x + dx).clamp(-450., 450.);
-        s.z = (s.z + dz).clamp(-500., 460.);
-        s.yaw = (s.yaw + angle).clamp(-24., 24.);
-    })
+pub extern "C" fn look(angle: f32) {
+    WORLD.with_borrow_mut(|s| s.yaw = wrap(s.yaw + angle))
+}
+#[no_mangle]
+pub extern "C" fn focus(index: usize, count: usize) {
+    if index < count && count <= CAPACITY {
+        let (x, z) = position(index, count);
+        WORLD.with_borrow_mut(|s| s.yaw = (x - s.x).atan2(z - s.z))
+    }
 }
 #[no_mangle]
 pub extern "C" fn home() {
@@ -87,27 +104,25 @@ pub extern "C" fn frame(
     forward: f32,
     jump: u32,
     count: usize,
-    cols: usize,
+    turn: f32,
 ) -> *const f32 {
     WORLD.with_borrow_mut(|s| {
         FRAME.with_borrow_mut(|out| {
-            s.step(dt.clamp(0., 0.05), right, forward, jump != 0);
+            let dt = dt.clamp(0., 0.05);
+            s.yaw = wrap(s.yaw + turn * dt * 1.9);
+            s.step(dt, right, forward, jump != 0);
             out[..8]
                 .copy_from_slice(&[s.x, s.y, s.z, s.yaw, s.turtle, s.depth, s.facing, s.stride]);
-            let n = count.min(8);
-            let width = cols.clamp(1, 4);
-            let rows = n.div_ceil(width);
+            let n = count.min(CAPACITY);
             for i in 0..n {
-                let row = i / width;
-                let len = width.min(n - row * width);
-                let col = (i % width) as f32 - (len - 1) as f32 * 0.5;
-                let y = (row as f32 - (rows - 1) as f32 * 0.5) * 212.;
+                let (x, z) = position(i, n);
+                let (dx, dz) = (x - s.x, z - s.z);
                 let start = 8 + 4 * i;
                 out[start..start + 4].copy_from_slice(&[
-                    col * 250.,
-                    y,
-                    32. * col * col,
-                    -col * 10.,
+                    wrap(dx.atan2(dz) - s.yaw),
+                    dx.hypot(dz),
+                    x,
+                    z,
                 ]);
             }
             out.as_ptr()
@@ -126,7 +141,8 @@ mod tests {
                 assert!(s.y > 100.)
             }
         }
-        assert_eq!((s.x, s.y, s.z), (450., 0., 460.));
+        assert_eq!(s.y, 0.);
+        assert!((s.x - s.z).abs() < 0.01);
     }
     #[test]
     fn turtle_turns() {
@@ -139,8 +155,24 @@ mod tests {
         assert!(s.destination < 0.);
     }
     #[test]
-    fn center_last_row() {
-        frame(0., 0., 0., 0, 5, 4);
-        FRAME.with_borrow(|a| assert_eq!(a[24], 0.));
+    fn walk_to_every_card() {
+        for i in 0..CAPACITY {
+            home();
+            focus(i, CAPACITY);
+            for _ in 0..40 {
+                frame(0.05, 0., 1., 0, CAPACITY, 0.);
+            }
+            FRAME.with_borrow(|a| {
+                assert!((a[9 + i * 4] - 60.).abs() < 0.1);
+                assert!(a[8 + i * 4].abs() < 0.001);
+            })
+        }
+    }
+    #[test]
+    fn can_turn_full_circle() {
+        home();
+        look(2. * TAU + PI / 2.);
+        frame(0., 0., 0., 0, 4, 0.);
+        FRAME.with_borrow(|a| assert!(a[12].abs() < 0.001))
     }
 }
