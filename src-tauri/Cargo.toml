@@ -11,3 +11,4 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 walkdir = "2"
+image = { version = "=0.25.9", default-features = false, features = ["png","jpeg","webp","gif"] }
