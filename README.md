@@ -16,9 +16,8 @@ Get the installer for your system from this repo's **Releases** page.
 The builds are not signed by a paid certificate, so Windows and macOS will warn you on first launch.
 
 ## Publish a release
-    git tag v0.1.0
-    git push origin v0.1.0
-GitHub Actions builds Windows, macOS and Linux installers into a draft release. Review it and publish.
+
+Push a new version tag such as `v0.1.2`. GitHub Actions creates a published release or uses the existing one, builds the tagged source with the version from the tag, and uploads Windows, macOS and Linux installers. To rebuild an existing release, select **Actions → Release → Run workflow** on main and enter its tag.
 
 ## Run from source
 Install current stable Rust with rustup, Node.js and the [Tauri prerequisites](https://tauri.app/start/prerequisites/), then:
