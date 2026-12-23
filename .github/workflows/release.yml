@@ -11,7 +11,7 @@ on:
         required: true
 jobs:
   release:
-    if: github.ref != 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event.before == 'cced363296122ead7fc2aba06385c38ab6c4835e'
+    if: github.ref != 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event.before == 'b2064d84b5f99b6fcc65ad110e215134b7dc39ad'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -27,7 +27,7 @@ jobs:
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
           if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
-            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target cced363296122ead7fc2aba06385c38ab6c4835e --title "File Constellation $TAG" --notes "Walk into folders, follow their connections and turn around a 360° ring of file previews. Includes file-type colors, fullscreen, four atmospheres and a sleeping cat riding the turtle."
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "File Constellation $TAG" --notes "Walk into folders, follow their connections and turn around a 360° ring of file previews. Includes file-type colors, fullscreen, four atmospheres and a sleeping cat riding the turtle."
           elif ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null; then
             gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --title "File Constellation $TAG" --generate-notes
           fi
