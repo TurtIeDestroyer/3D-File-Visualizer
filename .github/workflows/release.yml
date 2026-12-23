@@ -1,7 +1,6 @@
 name: Release
 on:
   push:
-    branches: [main]
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -11,7 +10,6 @@ on:
         required: true
 jobs:
   release:
-    if: github.ref != 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event.before == 'ee6d0ed02ab0bda62e63196d0826469e4adcf722'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -23,7 +21,7 @@ jobs:
         id: target
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ inputs.tag || (github.ref == 'refs/heads/main' && 'v0.1.1') || github.ref_name }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
           if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null; then
