@@ -316,15 +316,15 @@ const accents = {
   GO: "#5dddf3",
   JAVA: "#fc9264",
 };
+function fileLabel(node) {
+  if (node.children) return "DIR";
+  const dot = node.name.lastIndexOf(".");
+  if (dot <= 0 || dot === node.name.length - 1) return "FILE";
+  return node.name.slice(dot + 1, dot + 6).toUpperCase();
+}
 function badge(button, node, container = button) {
   const type = kind(node),
-    ext =
-      type === "folder"
-        ? "DIR"
-        : node.name.includes(".")
-          ? node.name.split(".").pop().slice(0, 5).toUpperCase()
-          : "FILE";
-
+    ext = fileLabel(node);
   button.style.setProperty(
     "--accent",
     accents[ext] ??
@@ -336,7 +336,8 @@ function badge(button, node, container = button) {
 }
 function card(node) {
   const type = kind(node);
-  const button = add(world, "button", "", "card");
+  const button = document.createElement("button");
+  button.className = "card";
   button.title = node.name;
   const face = add(button, "span", "", "face"),
     box = add(face, "span", "", "preview");
@@ -346,7 +347,7 @@ function card(node) {
     for (const name of [...node.children.keys()].slice(0, 3))
       add(list, "div", "›  " + name);
   } else if (type === "file")
-    box.textContent = ext + "   ·   " + size(node.size);
+    box.textContent = fileLabel(node) + "   ·   " + size(node.size);
   else {
     box.textContent = "…";
     pending.push([box, node, false]);
@@ -396,10 +397,10 @@ function show(dir, start = 0) {
   stack(pages);
   $("#prev").disabled = !page;
   $("#next").disabled = page === pages - 1;
-  world.replaceChildren();
   pending = [];
   nodes = items.slice(page * capacity, (page + 1) * capacity);
   cards = nodes.map(card);
+  world.replaceChildren(...cards);
   map.replaceChildren(document.createElement("i"));
   cards.forEach((button, i) => {
     const dot = add(map, "button");

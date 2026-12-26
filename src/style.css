@@ -319,7 +319,7 @@ section h2 {
   }
 }
 @media (max-width: 480px) {
-  header > svg,
+  header > .logo,
   footer span {
     display: none;
   }
@@ -446,7 +446,7 @@ select {
 }
 @media (max-width: 600px) {
   h1,
-  header > svg {
+  header > .logo {
     display: none;
   }
   header {
@@ -731,7 +731,7 @@ nav {
 }
 @media (max-width: 680px) {
   header h1,
-  header > svg {
+  header > .logo {
     display: none;
   }
   #pick svg {
