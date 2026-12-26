@@ -1,0 +1,95 @@
+name: Rebuild v0.1.7
+on:
+  push:
+    branches: [main]
+jobs:
+  build:
+    if: github.event.before == 'ff24468d6a0156f26b9a9021a489960f0b237fb2'
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, args: '' }
+          - { os: macos-latest, args: '--target universal-apple-darwin' }
+          - { os: ubuntu-22.04, args: '' }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ff24468d6a0156f26b9a9021a489960f0b237fb2
+      - name: Verify the two updated sprite atlases
+        shell: bash
+        run: |
+          test "$(git hash-object src/valentine.png)" = "35de1b9e7dc84715a2f474d687ff5e615cf3cdb6"
+          test "$(git hash-object src/johnny.png)" = "b2c65bd9d0491be16fe440c69708fff2d2c226da"
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - if: matrix.os == 'ubuntu-22.04'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - run: npm install
+      - run: npm run tauri build -- ${{ matrix.args }}
+      - name: Stage installers
+        shell: bash
+        run: |
+          set -eu
+          mkdir stage
+          bundle=src-tauri/target/release/bundle
+          case "$RUNNER_OS" in
+            Windows)
+              cp "$bundle"/msi/*.msi stage/File.Constellation_0.1.7_x64_en-US.msi
+              cp "$bundle"/nsis/*.exe stage/File.Constellation_0.1.7_x64-setup.exe ;;
+            Linux)
+              cp "$bundle"/deb/*.deb stage/File.Constellation_0.1.7_amd64.deb
+              cp "$bundle"/rpm/*.rpm stage/File.Constellation-0.1.7-1.x86_64.rpm
+              cp "$bundle"/appimage/*.AppImage stage/File.Constellation_0.1.7_amd64.AppImage ;;
+            macOS)
+              bundle=src-tauri/target/universal-apple-darwin/release/bundle
+              cp "$bundle"/dmg/*.dmg stage/File.Constellation_0.1.7_universal.dmg
+              tar -czf stage/File.Constellation_universal.app.tar.gz -C "$bundle/macos" "File Constellation.app" ;;
+          esac
+          ls -l stage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ runner.os }}
+          path: stage/
+          retention-days: 2
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ff24468d6a0156f26b9a9021a489960f0b237fb2
+      - uses: actions/download-artifact@v4
+        with:
+          path: stage
+          merge-multiple: true
+      - name: Replace the seven existing v0.1.7 downloads
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          test "$(find stage -type f -size +0c | wc -l)" = 7
+          api="repos/$GITHUB_REPOSITORY/releases/tags/v0.1.7"
+          gh api "$api" --jq '.assets[].name' | sort > before.txt
+          ls -1 stage | sort > expected.txt
+          diff -u before.txt expected.txt
+          git push --force-with-lease=refs/tags/v0.1.7:f6ed91cf000f7fc299aae4477bbd5000be7e94d4 origin "ff24468d6a0156f26b9a9021a489960f0b237fb2:refs/tags/v0.1.7"
+          gh release upload v0.1.7 stage/* --clobber
+          gh api "$api" --jq '.assets[] | select(.state=="uploaded" and .size>0) | .name' | sort > after.txt
+          diff -u expected.txt after.txt
+          mkdir downloaded
+          gh release download v0.1.7 -D downloaded
+          for file in stage/*; do
+            cmp "$file" "downloaded/$(basename "$file")"
+            sha256sum "$file"
+          done
+          gh api "$api" --jq '.assets[].browser_download_url'
