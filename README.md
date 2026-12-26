@@ -21,6 +21,8 @@ Giorno and Doppio face off behind the turtle. In longer rounds Doppio transforms
 
 You can choose **Custom sprites…** from the atmosphere menu to substitute a compatible 1038 × 1232 green-screen sprite sheet on this device. Choose **Restore built-in sprites** to remove the override.
 
+[Mattfv](https://www.deviantart.com/mattfv/art/Giorno-and-Diavolo-edits-836658837)
+
 The fighter atlas in `src/fighters.png` contains third-party character sprites adapted from a supplied sheet. The project's MIT license covers the code and does not grant rights to the characters or sprites.
 
 ## Download
