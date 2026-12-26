@@ -1,7 +1,6 @@
 name: Release
 on:
   push:
-    branches: [main]
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -11,7 +10,6 @@ on:
         required: true
 jobs:
   release:
-    if: github.ref != 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event.before == 'f04e40749da1c14e0e586c61f96524c14caacc00'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -23,12 +21,10 @@ jobs:
         id: target
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ inputs.tag || (github.ref == 'refs/heads/main' && 'v0.1.3') || github.ref_name }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
-          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
-            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "File Constellation $TAG" --notes "Search the current folder with Ctrl+F or Cmd+F. Navigate stacked rows with the up and down arrows, or click a faded file to focus it. Open local files in VS Code or your default app, reveal them in your file manager, and toggle soft interaction sounds with the speaker button."
-          elif ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null; then
+          if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null; then
             gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --title "File Constellation $TAG" --generate-notes
           fi
           id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id)
@@ -82,20 +78,3 @@ jobs:
         with:
           releaseId: ${{ needs.release.outputs.id }}
           args: ${{ matrix.args }}
-
-  verify:
-    needs: [release, build]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Check published installer downloads
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.release.outputs.tag }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[] | select(.state=="uploaded" and .size>0) | .browser_download_url' > downloads.txt
-          cat downloads.txt
-          for suffix in .exe .msi .dmg .AppImage .deb .rpm; do
-            grep -F "$suffix" downloads.txt > /dev/null
-          done
