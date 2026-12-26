@@ -12,7 +12,7 @@ const TAU = Math.PI * 2;
 const gold = "#ffdc72",
   crimson = "#ff386e";
 const clamp = (x) => Math.min(1, Math.max(0, x));
-function ease(x) {
+export function ease(x) {
   const u = clamp(x);
   return u * u * (3 - 2 * u);
 }
@@ -50,7 +50,7 @@ function sprite(
   );
   c.restore();
 }
-function halo(c, x, y, r, color, alpha) {
+export function halo(c, x, y, r, color, alpha) {
   c.save();
   c.globalAlpha *= alpha;
   const light = c.createRadialGradient(x, y, 0, x, y, r);
@@ -60,7 +60,7 @@ function halo(c, x, y, r, color, alpha) {
   c.fillRect(x - r, y - r, 2 * r, 2 * r);
   c.restore();
 }
-function hit(c, x, y, phase, color) {
+export function hit(c, x, y, phase, color) {
   if (phase < 0 || phase > 1) return;
   c.save();
   c.translate(x, y);
@@ -79,7 +79,7 @@ function hit(c, x, y, phase, color) {
   }
   c.restore();
 }
-function shadow(c, x, scale = 1) {
+export function shadow(c, x, scale = 1) {
   c.fillStyle = "#0805168c";
   c.beginPath();
   c.ellipse(x, 1, 20 * scale, 3.2, 0, 0, TAU);
@@ -218,7 +218,7 @@ const moves = [
 ];
 const deck = [],
   outcomes = [];
-function drawFrom(pool, choices, exclude = []) {
+export function drawFrom(pool, choices, exclude = []) {
   if (!pool.length) pool.push(...choices);
   const possible = pool.filter((x) => !exclude.includes(x));
   const pick = possible[Math.floor(Math.random() * possible.length)];
@@ -246,7 +246,7 @@ const windowed = (t, a, b, fade = 0.25) =>
 const line = (seed, ...lines) => lines[seed % lines.length];
 
 // Draw bubbles at screen resolution, even when the fight occupies a narrow strip.
-function say(c, x, y, words, color) {
+export function say(c, x, y, words, color) {
   const scale = c.getTransform().a / (Math.min(devicePixelRatio, 2) || 1);
   const factor = Math.max(0.78, Math.min(1.65, 1 / scale));
   c.save();
@@ -899,12 +899,17 @@ let round,
   plan,
   elapsed = 0,
   previous;
-export function battle(c, w, h, now, stacked, onRound) {
+export function resetBattle() {
+  round = previous = undefined;
+  elapsed = 0;
+}
+export function battle(c, w, h, now, stacked, onRound, alternate) {
   if (!sheet.naturalWidth) return;
   if (previous !== undefined)
     elapsed += Math.min(0.1, now - previous) * (plan?.tempo ?? 1);
   previous = now;
   if (round === undefined || elapsed >= duration(round)) {
+    if (round !== undefined && alternate) return true;
     round = drawFrom(outcomes, [0, 1, 2, 3]);
     plan = choreography();
     elapsed = 0;

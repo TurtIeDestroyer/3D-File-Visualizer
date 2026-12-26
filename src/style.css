@@ -796,3 +796,53 @@ nav {
     height: 72px;
   }
 }
+header select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+#fight {
+  color: #b5fbef;
+  border-color: #76dfcc55;
+}
+header h1,
+header button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+@media (max-width: 995px) {
+  header h1 {
+    display: none;
+  }
+  header > .logo {
+    margin-right: auto;
+  }
+}
+@media (max-width: 735px) {
+  header {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  header > .logo {
+    display: none;
+  }
+  header select {
+    flex: 1 1 0;
+  }
+}
+@media (max-width: 510px) {
+  header select {
+    padding-inline: 2px;
+  }
+  header #pick {
+    font-size: 0;
+    gap: 0;
+  }
+  header #pick svg {
+    display: block;
+  }
+  header #full,
+  header #fx,
+  header #sound {
+    padding-inline: 6px;
+  }
+}

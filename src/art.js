@@ -1,5 +1,14 @@
 import { arena, palettes } from "./arenas.js";
-import { battle } from "./battle.js";
+import { battle, resetBattle } from "./battle.js";
+import { steelBattle, resetSteel } from "./steel.js";
+
+let selection, active;
+export function chooseFight(value) {
+  selection = value;
+  active = value === "mix" ? (Math.random() < 0.5 ? "steel" : "gold") : value;
+  resetBattle();
+  resetSteel();
+}
 
 let shuffled = "naples";
 function changeArena() {
@@ -293,7 +302,14 @@ export function animate(t, f, fx, stacked) {
       g.stroke();
     }
   }
-  if (fx) battle(g, w, h, t, stacked, changeArena);
+  if (fx && active !== "off") {
+    const render = active === "steel" ? steelBattle : battle;
+    if (render(g, w, h, t, stacked, changeArena, selection === "mix")) {
+      active = active === "steel" ? "gold" : "steel";
+      resetBattle();
+      resetSteel();
+    }
+  }
   const x = w * (0.5 + f[4] / 1240),
     y =
       h * ((stacked ? 0.888 : 0.856) + f[5] / (stacked ? 3000 : 1200)) +

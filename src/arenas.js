@@ -1,5 +1,14 @@
 // Painted into the static sky layer only on atmosphere changes and resizes.
 export const palettes = {
+  mesa: [
+    "#18112d",
+    "#a64359",
+    "#ed8648",
+    "#ffc77a",
+    "#773452",
+    "#381e3b",
+    "#77404a",
+  ],
   naples: [
     "#141024",
     "#71306a",
@@ -58,7 +67,91 @@ export function arena(c, theme, w, h) {
       disk("#1a1331", x, y - (s * i) / 6, s * (0.13 - i * 0.012));
   }
   const u = h / 800;
-  if (theme === "naples") {
+  if (theme === "mesa") {
+    glow(w * 0.78, h * 0.32, h * 0.34, "#ff9b37");
+    disk("#ffe2a1", w * 0.78, h * 0.32, h * 0.092);
+    for (let i = 0; i < 17; i++)
+      fill(
+        "#ffe4a526",
+        w * ((i * 0.62) % 1),
+        h * (0.24 + i * 0.024),
+        w * 0.27,
+        2 * u,
+      );
+    // Sandstone buttes with a sunlit rim and a shaded face.
+    for (const [x0, scale] of [
+      [0.33, 0.4],
+      [0.59, 0.28],
+      [0.74, 0.65],
+      [0.19, 0.88],
+      [0.94, 1.26],
+      [0.01, 1.54],
+    ]) {
+      c.save();
+      c.translate(x0 * w, horizon);
+      c.scale((scale * w) / 1200, scale * u);
+      poly(scale < 0.7 ? "#a84f4c" : "#65304a", [
+        [-150, 0],
+        [-66, -58],
+        [-48, -114],
+        [-41, -119],
+        [-38, -180],
+        [-23, -183],
+        [-22, -195],
+        [27, -195],
+        [30, -162],
+        [44, -159],
+        [53, -69],
+        [73, -57],
+        [142, 0],
+      ]);
+      poly("#f99252", [
+        [-22, -195],
+        [27, -195],
+        [30, -162],
+        [22, -163],
+        [17, -190],
+        [-22, -190],
+      ]);
+      poly("#3a1c394d", [
+        [-38, -180],
+        [-9, -180],
+        [-25, -71],
+        [-58, -40],
+        [-80, 0],
+        [-150, 0],
+        [-66, -58],
+        [-48, -114],
+        [-41, -119],
+      ]);
+      for (let i = 0; i < 5; i++)
+        fill("#ffab5d52", -32, -132 + i * 13, 57 + i * 4, 2);
+      c.restore();
+    }
+    for (const [pos, s] of [
+      [0.09, 1],
+      [0.22, 0.51],
+      [0.85, 0.78],
+      [0.96, 1.28],
+    ]) {
+      c.save();
+      c.translate(pos * w, horizon);
+      c.scale(s * u, s * u);
+      c.lineCap = "round";
+      c.lineWidth = 9;
+      c.strokeStyle = "#351733";
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(0, -95);
+      for (const sign of [-1, 1]) {
+        c.moveTo(0, -33);
+        c.quadraticCurveTo(20 * sign, -33, 20 * sign, -45);
+        c.lineTo(20 * sign, -65 - sign * 8);
+      }
+      c.stroke();
+      c.restore();
+    }
+  } else if (theme === "naples") {
     const x = w * 0.16;
     glow(x, h * 0.32, h * 0.3, "#ffb554");
     disk("#ffdc94", x, h * 0.32, h * 0.096);

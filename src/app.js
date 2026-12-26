@@ -1,7 +1,7 @@
 import { setSprites } from "./battle.js";
 import { makeAtlas } from "./sprites.js";
 import { play } from "./sounds.js";
-import { resize, animate, landscape } from "./art.js";
+import { resize, animate, landscape, chooseFight } from "./art.js";
 const $ = (s) => document.querySelector(s);
 const world = $("#world"),
   dialog = $("dialog"),
@@ -505,6 +505,16 @@ $("#full").onclick = async () => {
 };
 document.onfullscreenchange = () => setFull(!!document.fullscreenElement);
 const theme = $("#theme");
+const fight = $("#fight");
+if ([...fight.options].some((o) => o.value === localStorage.fight))
+  fight.value = localStorage.fight;
+chooseFight(fight.value);
+fight.onchange = () => {
+  chooseFight(fight.value);
+  localStorage.fight = fight.value;
+  if (fight.value !== "off" && !fx) $("#fx").click();
+  fight.blur();
+};
 if ([...theme.options].some((o) => o.value === localStorage.atmosphere))
   theme.value = localStorage.atmosphere;
 const removeOption = theme.querySelector("[value=forget]");
@@ -520,7 +530,8 @@ $("#sprites").onchange = async (e) => {
   try {
     const data = await makeAtlas(file);
     useSprites(data);
-    if (!fx) $("#fx").click();
+    fight.value = "gold";
+    fight.onchange();
     try {
       localStorage.setItem("battleAtlas", data);
     } catch {
@@ -581,7 +592,14 @@ addEventListener("keydown", (e) => {
     if (!e.repeat) $("#full").click();
     return;
   }
-  if (dialog.open || e.altKey || e.ctrlKey || e.metaKey || e.target === theme)
+  if (
+    dialog.open ||
+    e.altKey ||
+    e.ctrlKey ||
+    e.metaKey ||
+    e.target === theme ||
+    e.target === fight
+  )
     return;
   if (e.code === "Space") e.preventDefault();
   if (e.repeat) return;
