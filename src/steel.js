@@ -107,12 +107,22 @@ function barrier(c, x, t, p, gap = 0) {
   }
   c.restore();
 }
+// Saddle offsets follow the six gallop poses. The rider's hands and feet
+// move with the saddle instead of following a separate vertical cycle.
+const saddle = [
+  [4, -33],
+  [5, -36],
+  [5, -37],
+  [4, -37],
+  [3, -36],
+  [4, -34],
+];
 function ride(c, j, x, t, opacity = 1) {
   const p = loop(t, 0.62);
-  const up = 3 * Math.sin(tau * p);
+  const [dx, dy] = saddle[Math.floor(p * saddle.length)];
   shadow(c, x, 2);
   j("horse", p, x, 0, 0.84, opacity);
-  j("ride", loop(t, 1.1), x - 7, -23 + up, 0.79, opacity);
+  j("ride", loop(t, 1.1), x + dx, dy + 22, 0.86, opacity);
   for (let i = 0; i < 6; i++) {
     const d = loop(t + i * 0.11, 0.72);
     c.fillStyle = "#f9c57480";
@@ -168,10 +178,17 @@ function encounter(c, j, v, move, u, seed) {
     case "crossfire": {
       // Valentine draws a pistol as Johnny rolls clear and returns fire.
       x -= 39 * pulse(u, 0.8, 2.85, 0.62);
+      // Two tiles on the pistol strip are isolated muzzle flashes.
+      const fire = phase(u, 0, 2.34);
+      const tile = Math.floor(fire * 10);
+      if (tile === 4 || tile === 6) v("pistol", 0.25, y - 12);
       v(
         u < 2.34 ? "pistol" : u < 3.36 ? "hurt" : "guard",
-        u < 2.34 ? phase(u, 0, 2.34) : phase(u, 2.34, 3.36),
-        y + 22 * pulse(u, 2.34, 3.9),
+        u < 2.34 ? fire : phase(u, 2.34, 3.36),
+        y +
+          22 * pulse(u, 2.34, 3.9) -
+          ([0, 0, 12, 10, 49, 21, 49, 12, 0, 0][tile] || 0),
+        tile === 4 || tile === 6 ? -35 : 0,
       );
       for (let i = 0; i < 3; i++) {
         const a = phase(u, 0.69 + i * 0.22, 1.24 + i * 0.22);
@@ -199,13 +216,13 @@ function encounter(c, j, v, move, u, seed) {
       v("cast", phase(u, 0, 1.56), y);
       v("sheet", phase(u, 0.63, 1.68), 42, 0, 1, pulse(u, 0.63, 2.1));
       for (let i = 0; i < 5; i++) {
-        const xx = y - (i + 1) * 32 * gate;
+        const xx = y - (i + 1) * 31 * gate;
         v("color" + ((i + seed) % 10), 0, xx, 0, 0.9, gate * 0.82);
       }
-      v("clones", phase(u, 1, 3.4), y - 163 * gate, 0, 1, gate);
+      v("clones", phase(u, 1, 3.4), y - 194 * gate, 0, 1, gate);
       v("emerge", phase(u, 2.6, 3.9), y - 65, 0, 1, pulse(u, 2.6, 4.2));
       j("brace", phase(u, 0.9, 2.4), x - 14 * gate);
-      spin(c, y - 150 * gate, -3, 24 * gate, u, blue, true);
+      spin(c, y - 194 * gate, -3, 18 * gate, u, blue, true);
       speak(
         u < 1.95,
         u < 1.95 ? "Another me." : answer("Which one?!", "Parallel worlds…"),
@@ -303,9 +320,9 @@ function encounter(c, j, v, move, u, seed) {
       v("rush", loop(u, 0.56), y);
       const punch = loop(u, 0.92);
       if (punch >= 0.2 && punch < 0.7)
-        v("reach", 0.68, y - 66 * dash, -7 + bob);
-      v("punches", punch, y - 83 * dash, -7 + bob);
-      j("barrage", loop(u, 0.87), x + 84 * dash, -5 - bob, 0.88);
+        v("reach", 0.68, y - 37 - 22 * dash, -7 + bob);
+      v("punches", punch, y - 44 - 39 * dash, -7 + bob);
+      j("barrage", loop(u, 0.87), x + 49 + 32 * dash, -5 - bob, 0.92);
       if (u > 0.84 && u < 3.41) {
         fistRain(j, -48, u);
         hit(
@@ -380,7 +397,8 @@ function encounter(c, j, v, move, u, seed) {
     }
     case "stampede": {
       const lunge = pulse(u, 0, 4, 0.9);
-      x += 92 * lunge;
+      // Leave space between the horse's nose, the impact and D4C's leading fist.
+      x += 43 * lunge;
       if (u < 2.86) ride(c, j, x, u);
       else
         j(
@@ -399,12 +417,12 @@ function encounter(c, j, v, move, u, seed) {
       v(
         u < 2 ? "reach" : "spareRush",
         u < 2 ? phase(u, 0.87, 2) : phase(u, 2, 3.6),
-        y - 99 * dash,
+        y - 38 - 47 * dash,
         -3,
         1,
         pulse(u, 0.42, 3.94),
       );
-      shot(c, j, phase(u, 1, 1.66), x + 17, -55, 21, -24, u);
+      shot(c, j, phase(u, 1, 1.66), x + 17, -55, 2, -33, u);
       if (u > 2.86)
         j(
           "dive",
@@ -413,7 +431,7 @@ function encounter(c, j, v, move, u, seed) {
           -27 * (1 - step(u, 2.86, 3.66)),
           0.9,
         );
-      hit(c, 21, -24, (u - 1.66) * 2, gold);
+      hit(c, 2, -33, (u - 1.66) * 2, gold);
       speak(1, answer("Stop that horse!", "Break his rhythm!"));
       break;
     }
@@ -448,7 +466,7 @@ function loveTrain(c, j, v, t, outcome) {
       c.lineWidth = 1.5;
       c.strokeRect(-152, -62, 91, 56);
       spin(c, -103, -35, r * 26, t, gold);
-      if (charged) j("awaken", r, -33, -6, 0.88, r);
+      if (charged) j("grow", 0.65 * r, -17, -6, 0.88, r);
     }
     return;
   }
@@ -512,30 +530,39 @@ function loveTrain(c, j, v, t, outcome) {
   // Either a perfect stride or a kick transfers the horse's rotation.
   if (u < 1.4) {
     if (outcome === 2) ride(c, j, x, u);
+    else if (u > 0.82) j("awaken", phase(u, 0.82, 1.4), x, 0);
     else {
-      j("buck", phase(u, 0, 0.86), x + 27, 0, 0.83);
+      j("buck", phase(u, 0, 0.8), x + 42, 0, 0.83);
       j(
         "leap",
-        phase(u, 0.25, 1.35),
+        phase(u, 0.2, 0.82),
         x - 14,
-        -36 * Math.sin(Math.PI * step(u, 0.15, 1.4)),
+        -30 * Math.sin(Math.PI * step(u, 0.15, 0.84)),
       );
       hit(c, x, -9, (u - 0.32) * 2, gold);
     }
   } else j("idle", p, x);
   spin(c, x + 12, -33, 29 * (1 - step(u, 1.4, 2.34)), t, gold);
   const path = step(u, 0.45, 2.38);
+  const escape = outcome === 3 ? step(u, 3.05, 3.25) : 0;
   v(
     u < 2.2 ? "guard" : "hurt",
     phase(u, 2.22, 3.17),
     y + 28 * step(u, 2.22, 3.4),
+    0,
+    1,
+    1 - escape,
   );
   v("shield", p, y - 34, -4, 1, 1 - step(u, 2.19, 2.58));
+  const punch = loop(u, 0.73);
+  const tx = -34 + 104 * path - 72 * step(u, 3.21, 4.38);
+  if (u >= 2.33 && punch >= 0.75 && punch < 0.875)
+    j("strike", 0.62, tx, -7, 0.89);
   j(
     u < 1.29 ? "grow" : u < 2.33 ? "advance" : "strike",
-    u < 1.29 ? u / 1.29 : u < 2.33 ? phase(u, 1.29, 2.33) : loop(u, 0.73),
-    -57 + 147 * path - 81 * step(u, 3.21, 4.38),
-    -7,
+    u < 1.29 ? u / 1.29 : u < 2.33 ? phase(u, 1.29, 2.33) : punch,
+    tx,
+    u >= 2.33 && punch >= 0.75 && punch < 0.875 ? -32 : -7,
     0.89,
   );
   if (u > 1.92 && u < 3.35) {
@@ -547,9 +574,18 @@ function loveTrain(c, j, v, t, outcome) {
   else {
     const d = phase(u, 3.15, 4.8);
     spin(c, 145, -31, 36, u * 2, rose);
-    if (outcome === 3) v("escape", d, 145, 0, 1, 0.95);
-    else v("gate", d, 145, -10, 1.1, 0.8);
-    j("vortex", 0, 145, -22, 1, 0.8, false, u * 9);
+    if (outcome === 3) v("escape", d, 145, 0, 1, escape);
+    else v("gate", d, 145, -10, 1.1, 0.3);
+    j(
+      "vortex",
+      0,
+      145 + 36 * Math.cos(u * 6),
+      -27 + 36 * Math.sin(u * 6),
+      0.64,
+      0.9,
+      false,
+      u * 9,
+    );
     say(c, x, -63, "Infinite Rotation!", blue);
   }
 }
@@ -560,11 +596,10 @@ function victory(c, j, v, u, n) {
     const fade = 1 - step(u, 0.5, 2.15);
     spin(c, 131, -4, 30 * fade, u, gold, true);
     v(n === 2 ? "fall" : "sink", phase(u, 0, 1.75), 131, 0, 1, fade);
-    j("pose", phase(u, 0, 2.3), -110);
-    if (n === 2)
-      j("awaken", loop(u, 1.2), -151, -5 + 2 * Math.sin(u * 4), 0.84, p);
+    j("pose", phase(u, 0, 2.3), -98);
+    if (n === 2) j("grow", 0.34, -157, -5 + 2 * Math.sin(u * 4), 0.92, p);
     else {
-      j("horse", 0.4, -156, -1, 0.7, p);
+      j("horse", 0.4, -164, -1, 0.7, p);
       spin(c, -113, -32, 23 * (1 - p), u, gold);
     }
     say(
@@ -579,8 +614,11 @@ function victory(c, j, v, u, n) {
     const x = 103;
     if (n === 0) {
       v("pull", phase(u, 0, 1.2), x, 0, 1, 1 - step(u, 0.98, 1.36));
-      v("duo", 0, x, 0, 0.92, step(u, 1, 1.46));
-      v("seal", 0, x + 60, -9, 0.83, p);
+      v("duo", 0, x, 0, 0.84, pulse(u, 1, 2.26, 0.4));
+      const separate = step(u, 1.9, 2.4);
+      v("partner", 0, x + 33 * separate, -3, 0.9, separate);
+      v("idle", loop(u, 0.7), x, 0, 1, separate);
+      v("seal", 0, x + 60, -9, 0.83, p * (1 - separate));
     } else {
       v(u < 1.4 ? "recall" : "salute", u < 1.4 ? u / 1.4 : loop(u, 0.94), x);
       v(
@@ -608,12 +646,12 @@ export function drawSteel(c, w, h, t, stacked, plan) {
   const { ending, exchanges, variant } = plan;
   c.save();
   c.imageSmoothingEnabled = false;
-  const unit = Math.min(w / 452, h / (stacked ? 1220 : 785), 2.6);
+  const unit = Math.min(w / 452, h / (stacked ? 1160 : 752), 2.6);
   c.translate(w * 0.5, h * (stacked ? 0.875 : 0.813));
   c.scale(unit, unit);
   c.globalAlpha *= step(t, 0, 0.46) * (1 - step(t, 33, 34));
-  const j = actor(c, johnny, 1.61, false),
-    v = actor(c, valentine, 2.18, true);
+  const j = actor(c, johnny, false),
+    v = actor(c, valentine, true);
   if (t < 3.2) {
     const x = -185 + 66 * step(t, 0, 1.62),
       y = -x;

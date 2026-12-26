@@ -1,5 +1,5 @@
 // Packed strips by name: first tile and number of animation frames.
-export const valentine = load("./valentine.png", 56, {
+export const valentine = load("./valentine.png", {
   idle: [0, 4],
   run: [4, 6],
   dash: [10, 2],
@@ -72,7 +72,7 @@ export const valentine = load("./valentine.png", 56, {
   color8: [346, 1],
   color9: [347, 1],
 });
-export const johnny = load("./johnny.png", 88, {
+export const johnny = load("./johnny.png", {
   idle: [0, 4],
   mount: [4, 2],
   leap: [6, 4],
@@ -109,13 +109,16 @@ export const johnny = load("./johnny.png", 88, {
   crash: [211, 9],
   lose: [220, 9],
 });
-function load(path, size, strips) {
+const width = 136,
+  height = 96;
+function load(path, strips) {
   const img = new Image();
   img.src = new URL(path, import.meta.url).href;
-  return { img, size, strips };
+  return { img, strips };
 }
 // Coordinates are the ground anchor. Flipping keeps the stand and its user facing the same target.
-export function actor(ctx, atlas, defaultScale, mirrored) {
+export function actor(ctx, atlas, mirrored) {
+  const { a, e, f } = ctx.getTransform();
   return (
     key,
     phase,
@@ -127,26 +130,29 @@ export function actor(ctx, atlas, defaultScale, mirrored) {
     angle = 0,
   ) => {
     if (opacity <= 0) return;
-    const { img, size, strips } = atlas;
+    const { img, strips } = atlas;
     const [start, count] = strips[key];
     const id =
       start + Math.floor(Math.max(0, Math.min(0.99999, phase)) * count);
     ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    const ratio = defaultScale * scale;
+    // Keep an identical sampling grid while moving, including at fractional DPI.
+    // Filter only when shrinking, so the stacked view retains thin outlines.
+    const ratio = a * scale;
+    ctx.setTransform(1, 0, 0, 1, Math.round(e + x * a), Math.round(f + y * a));
+    if (angle) ctx.rotate(angle);
+    ctx.imageSmoothingEnabled = ratio < 0.96;
     ctx.scale(flip ? -ratio : ratio, ratio);
     ctx.globalAlpha *= opacity;
     ctx.drawImage(
       img,
-      (id % 20) * size,
-      Math.floor(id / 20) * size,
-      size,
-      size,
-      -size / 2,
-      -size,
-      size,
-      size,
+      (id % 20) * width,
+      Math.floor(id / 20) * height,
+      width,
+      height,
+      -width / 2,
+      2 - height,
+      width,
+      height,
     );
     ctx.restore();
   };
