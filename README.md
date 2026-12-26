@@ -17,9 +17,11 @@ Rust generates thumbnails for PNG, JPEG, GIF (first frame) and WebP files. Image
 
 ## Background battle
 
-Open the atmosphere menu and select **Load sprites…**. Choose the 1038 × 1232 green-screen Giorno and Diavolo sprite sheet in WebP, PNG or JPEG format. Frames are extracted locally. Use **Remove sprites** to clear them. The artwork is not included in the repository or installers.
+Giorno and Doppio face off behind the turtle. In longer rounds Doppio transforms into Diavolo and summons King Crimson. The four endings play in shuffled order. A win for Giorno during time erasure triggers a receding trail of Diavolo sprites. The animation stays behind the file controls and starts disabled when the system requests reduced motion.
 
-Giorno and Doppio face off behind the turtle. In longer rounds Doppio transforms into Diavolo and summons King Crimson. The four endings play in shuffled order. A win for Giorno during time erasure triggers a receding trail of Diavolo sprites. The animation stays behind the file controls. Loading a sheet enables FX.
+You can choose **Custom sprites…** from the atmosphere menu to substitute a compatible 1038 × 1232 green-screen sprite sheet on this device. Choose **Restore built-in sprites** to remove the override.
+
+The fighter atlas in `src/fighters.png` contains third-party character sprites adapted from a supplied sheet. The project's MIT license covers the code and does not grant rights to the characters or sprites.
 
 ## Download
 Get the installer for your system from this repo's **Releases** page.

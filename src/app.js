@@ -541,7 +541,7 @@ theme.onchange = () => {
     else {
       localStorage.removeItem("battleAtlas");
       useSprites(null);
-      notice("Local battle sprites removed.");
+      notice("Built-in battle sprites restored.");
     }
     return;
   }

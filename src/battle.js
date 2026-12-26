@@ -2,7 +2,7 @@
 const sheet = new Image();
 export function setSprites(uri) {
   if (uri) sheet.src = uri;
-  else sheet.removeAttribute("src");
+  else sheet.src = new URL("./fighters.png", import.meta.url).href;
   elapsed = 0;
   round = undefined;
   previous = undefined;
