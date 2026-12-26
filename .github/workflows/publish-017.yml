@@ -1,0 +1,91 @@
+name: Publish v0.1.7
+on:
+  push:
+    branches: [main]
+jobs:
+  release:
+    if: github.event.before == 'f6ed91cf000f7fc299aae4477bbd5000be7e94d4'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      id: ${{ steps.target.outputs.id }}
+      tag: ${{ steps.target.outputs.tag }}
+    steps:
+      - name: Find or create the published release for this tag
+        id: target
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: v0.1.7
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "f6ed91cf000f7fc299aae4477bbd5000be7e94d4" --title "File Constellation $TAG" --notes "Choose Johnny vs Valentine, Giorno vs Diavolo, Alternate fights or No fight from the crossed swords menu. Your choice is saved on this device.
+
+          Johnny and Slow Dancer face Funny Valentine across eleven randomized exchanges and four endings. Watch for Tusk, D4C, the wall of Love Train and the Golden Spin. Try Dust Trail in the atmosphere menu for a canyon sunset."
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id)
+          [[ "$id" =~ ^[0-9]+$ ]] || exit 1
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+  build:
+    needs: release
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, args: '' }
+          - { os: macos-latest, args: '--target universal-apple-darwin' }
+          - { os: ubuntu-22.04, args: '' }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.release.outputs.tag }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - if: matrix.os == 'ubuntu-22.04'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Set both package versions from the release tag
+        shell: bash
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const version = process.env.TAG.slice(1);
+          const config = 'src-tauri/tauri.conf.json';
+          const tauri = JSON.parse(fs.readFileSync(config, 'utf8'));
+          tauri.version = version;
+          fs.writeFileSync(config, JSON.stringify(tauri, null, 2));
+          const manifest = 'src-tauri/Cargo.toml';
+          const cargo = fs.readFileSync(manifest, 'utf8');
+          if (!/^version = "[^"]+"$/m.test(cargo)) throw Error('Missing package version');
+          fs.writeFileSync(manifest, cargo.replace(/^version = "[^"]+"$/m, 'version = "' + version + '"'));
+          NODE
+      - run: npm install
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          releaseId: ${{ needs.release.outputs.id }}
+          args: ${{ matrix.args }}
+
+  verify:
+    needs: [release, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Verify published installer downloads
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v0.1.7" --jq '.assets[] | select(.state=="uploaded" and .size>0) | .browser_download_url' > downloads.txt
+          cat downloads.txt
+          for suffix in .exe .msi .dmg .AppImage .deb .rpm; do
+            grep -F "$suffix" downloads.txt > /dev/null
+          done
