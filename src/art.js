@@ -1,3 +1,4 @@
+import { battle } from "./battle.js";
 const sky = document.querySelector("#sky"),
   life = document.querySelector("#life");
 const g = life.getContext("2d");
@@ -275,6 +276,7 @@ export function animate(t, f, fx, stacked) {
       g.stroke();
     }
   }
+  if (fx) battle(g, w, h, t, stacked);
   const x = w * (0.5 + f[4] / 1240),
     y =
       h * ((stacked ? 0.888 : 0.856) + f[5] / (stacked ? 3000 : 1200)) +

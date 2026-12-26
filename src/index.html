@@ -17,7 +17,17 @@
         <option value="aurora">✧ Aurora</option>
         <option value="dawn">✧ Sunrise</option>
         <option value="void">✧ Deep space</option>
+        <optgroup label="Background battle">
+          <option value="import">Load sprites…</option>
+          <option value="forget" disabled>Remove sprites</option>
+        </optgroup>
       </select>
+      <input
+        type="file"
+        id="sprites"
+        accept="image/png,image/webp,image/jpeg"
+        hidden
+      />
       <button
         id="full"
         title="Fullscreen (F11)"
@@ -99,7 +109,7 @@
     <canvas id="life"></canvas>
     <main>
       <canvas id="links"></canvas>
-      <div id="ghosts" aria-hidden="true" inert></div>
+      <div id="ghosts" role="group" aria-label="Parent folder items"></div>
       <div id="tiers"></div>
       <div id="world"></div>
       <div id="hub"></div>

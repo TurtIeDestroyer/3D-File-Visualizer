@@ -1,3 +1,5 @@
+import { setSprites } from "./battle.js";
+import { makeAtlas } from "./sprites.js";
 import { play } from "./sounds.js";
 import { resize, animate, landscape } from "./art.js";
 const $ = (s) => document.querySelector(s);
@@ -370,13 +372,6 @@ function show(dir, start = 0) {
   zoom = 1;
   points = [];
   lastView = "";
-  if (dir.parent === folder && folder) {
-    ghosts = cards;
-    $("#ghosts").replaceChildren(...ghosts);
-  } else if (dir !== folder) {
-    ghosts = [];
-    $("#ghosts").replaceChildren();
-  }
   folder = dir;
   $("#hub").textContent = dir.name;
   scene.home();
@@ -400,6 +395,26 @@ function show(dir, start = 0) {
   pending = [];
   nodes = items.slice(page * capacity, (page + 1) * capacity);
   cards = nodes.map(card);
+  // Rebuild from the actual parent, even after Back or a sibling jump.
+  ghosts = [];
+  if (pages === 1 && dir.parent) {
+    const first = (dir.parent.page ?? 0) * capacity;
+    const siblings = [...dir.parent.children.values()].slice(
+      first,
+      first + capacity,
+    );
+    ghosts = siblings.map((node) => {
+      const el = card(node);
+      el.title = dir.parent.name + " / " + node.name;
+      el.onclick = (event) => {
+        if (event.detail && drag?.moved) return;
+        if (node.children) show(node);
+        else select(node);
+      };
+      return el;
+    });
+  }
+  $("#ghosts").replaceChildren(...ghosts);
   world.replaceChildren(...cards);
   map.replaceChildren(document.createElement("i"));
   cards.forEach((button, i) => {
@@ -492,7 +507,44 @@ document.onfullscreenchange = () => setFull(!!document.fullscreenElement);
 const theme = $("#theme");
 if ([...theme.options].some((o) => o.value === localStorage.atmosphere))
   theme.value = localStorage.atmosphere;
+const removeOption = theme.querySelector("[value=forget]");
+function useSprites(data) {
+  setSprites(data);
+  removeOption.disabled = !data;
+}
+useSprites(localStorage.getItem("battleAtlas"));
+$("#sprites").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  e.target.value = "";
+  try {
+    const data = await makeAtlas(file);
+    useSprites(data);
+    if (!fx) $("#fx").click();
+    try {
+      localStorage.setItem("battleAtlas", data);
+    } catch {
+      notice("Sprites loaded for this session only.");
+      return;
+    }
+    notice("Battle sprites saved on this device. Toggle FX to pause.");
+  } catch (err) {
+    notice(err.message);
+  }
+};
 theme.onchange = () => {
+  if (theme.value === "import" || theme.value === "forget") {
+    const action = theme.value;
+    theme.value = localStorage.atmosphere || "violet";
+    theme.blur();
+    if (action === "import") $("#sprites").click();
+    else {
+      localStorage.removeItem("battleAtlas");
+      useSprites(null);
+      notice("Local battle sprites removed.");
+    }
+    return;
+  }
   localStorage.atmosphere = theme.value;
   resize();
   theme.blur();
@@ -602,7 +654,7 @@ function render(f) {
       Math.min(1.42, Math.pow(540 / d, 0.72)) *
       (ghost ? 0.64 : 1);
     const y =
-      h * (ghost ? 0.358 : 0.53) -
+      h * (ghost ? 0.318 : 0.53) -
       Math.min(1, a * a * 0.44) * h * 0.06 +
       f[1] * 0.62;
     el.hidden =
@@ -667,7 +719,9 @@ function render(f) {
     });
   }
   ghosts.forEach((el, i) => {
-    const a = (2 * Math.PI * (i + 0.5)) / ghosts.length - f[3];
+    const a =
+      (2 * Math.PI * (i + (ghosts.length === 1 ? 0 : 0.5))) / ghosts.length -
+      f[3];
     project(el, Math.atan2(Math.sin(a), Math.cos(a)), 540, true);
   });
 }

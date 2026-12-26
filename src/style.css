@@ -126,11 +126,15 @@ small,
   pointer-events: auto;
 }
 #ghosts {
-  opacity: 0.26;
-  filter: saturate(0.6);
+  isolation: isolate;
 }
 #ghosts .card {
-  pointer-events: none;
+  pointer-events: auto;
+  opacity: 0.31;
+  transition: opacity 0.16s;
+}
+#ghosts .card:is(:hover, :focus-visible) {
+  opacity: 0.95;
 }
 .card {
   position: absolute;
@@ -648,7 +652,7 @@ nav {
   padding: 5px 12px;
 }
 .stacked #ghosts {
-  opacity: 0.12;
+  display: none;
 }
 .stacked #map {
   height: 92px;

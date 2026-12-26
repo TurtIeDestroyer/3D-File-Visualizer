@@ -5,15 +5,21 @@ Browse a local folder as a 360° ring of file previews. Start with the demo or c
 ## Exploring a folder
 
 - Read snippets and see image thumbnails directly on the cards. Select a file for a larger preview, then press Escape to close it.
-- Click a folder or walk toward it to enter. The previous ring fades behind the new one. Lines connect each visible item to its folder. Click the back arrow or press Backspace to go up. Use ↑ or ↓ to move between rows in folders with more than 12 items. Click a faded file name to bring its row into focus. Page Down advances and Page Up returns.
+- Click a folder or walk toward it to enter. In a single-row folder, click a faded parent card to preview a file or enter a sibling folder. Multi-row folders hide the parent ring. Lines connect each visible item to its folder. Click the back arrow or press Backspace to go up. Use ↑ or ↓ to move between rows in folders with more than 12 items. Click a faded file name to bring its row into focus. Page Down advances and Page Up returns.
 - Walk with WASD. In single-row folders, ↑ and ↓ also move forward and back. Turn with Q/E, the left and right arrows or a drag. Click a colored dot on the map to face an item. Scroll to zoom, press Space to jump and R to reset.
 - Press F11 to toggle fullscreen. Choose Twilight, Aurora, Sunrise or Deep space in the atmosphere menu. Your choice is saved on this device.
 - Click **Search this folder** or press Ctrl+F, Cmd+F or / to browse all rows of the current folder. Type part of a name, use the arrows to highlight a result and press Enter to select it. Escape dismisses the search.
 - In a local file preview, open the file in its default application or VS Code, or reveal it in Explorer, Finder or your file manager. If selection is unavailable, the containing folder opens. VS Code must be installed in a standard location on Windows or available as `code` on Linux. For executables and some scripts, use the file manager instead of the default-app button.
 - Use the speaker button to mute soft taps and row sounds. The app remembers your preference locally.
-- Toggle FX to switch off drifting particles and shooting stars. The turtle carries a sleeping cat across the landscape.
+- Toggle FX to switch off the background battle, drifting particles and shooting stars. The turtle carries a sleeping cat across the landscape.
 
 Rust generates thumbnails for PNG, JPEG, GIF (first frame) and WebP files. Image reads stop at 10 MB and decoding has size limits. Text and source previews read up to 1 KiB on a card or 32 KiB in the detail view. Other file types show their extension and size.
+
+## Background battle
+
+Open the atmosphere menu and select **Load sprites…**. Choose the 1038 × 1232 green-screen Giorno and Diavolo sprite sheet in WebP, PNG or JPEG format. Frames are extracted locally. Use **Remove sprites** to clear them. The artwork is not included in the repository or installers.
+
+Giorno and Doppio face off behind the turtle. In longer rounds Doppio transforms into Diavolo and summons King Crimson. The four endings play in shuffled order. A win for Giorno during time erasure triggers a receding trail of Diavolo sprites. The animation stays behind the file controls. Loading a sheet enables FX.
 
 ## Download
 Get the installer for your system from this repo's **Releases** page.
@@ -21,7 +27,7 @@ The builds are not signed by a paid certificate, so Windows and macOS will warn 
 
 ## Publish a release
 
-Push a new version tag such as `v0.1.3`. GitHub Actions creates a published release or uses the existing one, builds the tagged source with the version from the tag, and uploads Windows, macOS and Linux installers. To rebuild an existing release, select **Actions → Release → Run workflow** on main and enter its tag.
+Push a new version tag such as `v0.1.6`. GitHub Actions creates a published release or uses the existing one, builds the tagged source with the version from the tag, and uploads Windows, macOS and Linux installers. To rebuild an existing release, select **Actions → Release → Run workflow** on main and enter its tag.
 
 ## Run from source
 Install current stable Rust with rustup, Node.js and the [Tauri prerequisites](https://tauri.app/start/prerequisites/), then:
