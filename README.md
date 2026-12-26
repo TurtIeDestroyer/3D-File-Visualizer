@@ -1,13 +1,16 @@
 # File Constellation
 
-Browse a local folder as a 360° ring of file previews. Start with the demo or choose a folder. The app scans up to 4,000 visible files, skips hidden names and symlinks, and keeps file contents on your computer.
+Browse a local folder as a 360° ring of file previews. Start with the demo or choose a folder. The app scans up to 4,000 visible files, skips hidden names and symlinks, and generates previews locally. Opening a file in another app hands that file to the selected application.
 
 ## Exploring a folder
 
 - Read snippets and see image thumbnails directly on the cards. Select a file for a larger preview, then press Escape to close it.
-- Click a folder or walk toward it to enter. The previous ring fades behind the new one. Lines connect each visible item to its folder. Click the back arrow or press Backspace to go up. Page Up and Page Down switch pages.
-- Walk with WASD or the up and down arrows. Turn with Q/E, the left and right arrows or a drag. Click a colored dot on the map to face an item. Scroll to zoom, press Space to jump and R to reset.
+- Click a folder or walk toward it to enter. The previous ring fades behind the new one. Lines connect each visible item to its folder. Click the back arrow or press Backspace to go up. Use ↑ or ↓ to move between rows in folders with more than 12 items. Click a faded file name to bring its row into focus. Page Down advances and Page Up returns.
+- Walk with WASD. In single-row folders, ↑ and ↓ also move forward and back. Turn with Q/E, the left and right arrows or a drag. Click a colored dot on the map to face an item. Scroll to zoom, press Space to jump and R to reset.
 - Press F11 to toggle fullscreen. Choose Twilight, Aurora, Sunrise or Deep space in the atmosphere menu. Your choice is saved on this device.
+- Click **Search this folder** or press Ctrl+F, Cmd+F or / to browse all rows of the current folder. Type part of a name, use the arrows to highlight a result and press Enter to select it. Escape dismisses the search.
+- In a local file preview, open the file in its default application or VS Code, or reveal it in Explorer, Finder or your file manager. If selection is unavailable, the containing folder opens. VS Code must be installed in a standard location on Windows or available as `code` on Linux. For executables and some scripts, use the file manager instead of the default-app button.
+- Use the speaker button to mute soft taps and row sounds. The app remembers your preference locally.
 - Toggle FX to switch off drifting particles and shooting stars. The turtle carries a sleeping cat across the landscape.
 
 Rust generates thumbnails for PNG, JPEG, GIF (first frame) and WebP files. Image reads stop at 10 MB and decoding has size limits. Text and source previews read up to 1 KiB on a card or 32 KiB in the detail view. Other file types show their extension and size.

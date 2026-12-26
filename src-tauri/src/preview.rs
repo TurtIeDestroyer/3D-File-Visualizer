@@ -5,11 +5,25 @@ use std::{
     path::Path,
 };
 
-pub fn read(dir: &Path, path: &str, image: bool, detail: bool) -> Result<Vec<u8>, String> {
-    let full = dir.join(path).canonicalize().map_err(|e| e.to_string())?;
+pub fn resolve(dir: &Path, path: &str) -> Result<std::path::PathBuf, String> {
+    if !Path::new(path)
+        .components()
+        .all(|c| matches!(c, std::path::Component::Normal(_)))
+    {
+        return Err("Invalid relative file name".into());
+    }
+    let full = dir
+        .join(path)
+        .canonicalize()
+        .map_err(|_| "File moved or unavailable")?;
     if !full.starts_with(dir) || !full.is_file() {
         return Err("File unavailable in this folder".into());
     }
+    Ok(full)
+}
+
+pub fn read(dir: &Path, path: &str, image: bool, detail: bool) -> Result<Vec<u8>, String> {
+    let full = resolve(dir, path)?;
     let file = File::open(full).map_err(|e| e.to_string())?;
     let limit = if image {
         10_000_000
@@ -48,6 +62,14 @@ pub fn read(dir: &Path, path: &str, image: bool, detail: bool) -> Result<Vec<u8>
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_relative_files() {
+        let root = std::env::current_dir().unwrap().canonicalize().unwrap();
+        assert!(resolve(&root, "src/preview.rs").is_ok());
+        assert!(resolve(&root, "src").is_err());
+        assert!(resolve(&root, "src/../Cargo.toml").is_err());
+        assert!(resolve(&root, root.join("Cargo.toml").to_str().unwrap()).is_err());
+    }
     #[test]
     fn bounded_local_reads() {
         let root = std::env::current_dir().unwrap().canonicalize().unwrap();

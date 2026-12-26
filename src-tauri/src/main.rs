@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod desktop;
 mod preview;
 use serde::Serialize;
 use std::{path::PathBuf, sync::Mutex};
@@ -104,6 +105,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             pick_folder,
             read_preview,
+            desktop::file_action,
             fullscreen
         ])
         .run(tauri::generate_context!())

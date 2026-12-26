@@ -1,3 +1,4 @@
+import { play } from "./sounds.js";
 import { resize, animate, landscape } from "./art.js";
 const $ = (s) => document.querySelector(s);
 const world = $("#world"),
@@ -114,6 +115,171 @@ function pump() {
     });
   }
 }
+const capacity = 12,
+  search = $("#search"),
+  results = $("#results");
+let items = [],
+  matches = [],
+  cursor = 0,
+  tiers = [];
+function closeSearch() {
+  results.hidden = true;
+  results.replaceChildren();
+  search.setAttribute("aria-expanded", "false");
+  search.removeAttribute("aria-activedescendant");
+}
+function highlight(index) {
+  if (!matches.length) return;
+  results.children[cursor]?.setAttribute("aria-selected", "false");
+  cursor = (index + matches.length) % matches.length;
+  if (cursor >= results.childElementCount) appendMatches(cursor + 1);
+  const row = results.children[cursor];
+  row.setAttribute("aria-selected", "true");
+  search.setAttribute("aria-activedescendant", row.id);
+  row.scrollIntoView({ block: "nearest" });
+}
+function choose(index) {
+  const node = items[index];
+  search.blur();
+  closeSearch();
+  jumpTo(index);
+  select(node);
+}
+function appendMatches(end = results.childElementCount + 60) {
+  const list = document.createDocumentFragment();
+  for (
+    let i = results.childElementCount;
+    i < Math.min(end, matches.length);
+    i++
+  ) {
+    const index = matches[i],
+      node = items[index];
+    const row = add(list, "button", "", "result");
+    row.id = "result-" + i;
+    row.tabIndex = -1;
+    row.setAttribute("role", "option");
+    badge(row, node);
+    add(row, "span", node.name);
+    add(row, "small", "Row " + (Math.floor(index / capacity) + 1));
+    row.onclick = () => choose(index);
+  }
+  results.append(list);
+}
+results.onscroll = () => {
+  if (
+    !results.hidden &&
+    results.scrollHeight - results.scrollTop - results.clientHeight < 140
+  )
+    appendMatches();
+};
+function browse() {
+  keys.clear();
+  const query = search.value.trim().toLowerCase();
+  matches = [];
+  items.forEach((node, index) => {
+    if (node.name.toLowerCase().includes(query)) matches.push(index);
+  });
+  results.replaceChildren();
+  appendMatches();
+  if (!matches.length) add(results, "p", "No matches in this folder");
+  results.hidden = false;
+  search.setAttribute("aria-expanded", "true");
+  search.removeAttribute("aria-activedescendant");
+  highlight(0);
+}
+search.onfocus = search.oninput = browse;
+search.onkeydown = (e) => {
+  e.stopPropagation();
+  if (e.key === "Escape") {
+    e.preventDefault();
+    search.value = "";
+    search.blur();
+    closeSearch();
+  }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    highlight(cursor + (e.key === "ArrowDown" ? 1 : -1));
+  }
+  if (e.key === "Enter" && matches.length) {
+    e.preventDefault();
+    play();
+    choose(matches[cursor]);
+  }
+};
+results.onmousedown = (e) => e.preventDefault();
+$("#browser").onfocusout = (e) => {
+  if (!$("#browser").contains(e.relatedTarget)) closeSearch();
+};
+document.addEventListener("pointerdown", (e) => {
+  if (!e.target.closest("#browser")) {
+    search.blur();
+    closeSearch();
+  }
+});
+
+function actions(section, node) {
+  if (node.demo !== undefined) {
+    add(section, "p", "Choose a local folder to use desktop actions.", "hint");
+    return;
+  }
+  const bar = add(section, "div", "", "actions");
+  const report = add(section, "div", "", "hint");
+  report.setAttribute("role", "status");
+  const reveal = /Mac/.test(navigator.platform)
+    ? "Show in Finder"
+    : /Win/.test(navigator.platform)
+      ? "Find in Explorer"
+      : "Show in file manager";
+  for (const [action, label] of [
+    ["open", "Open in default app"],
+    ["code", "Open in VS Code"],
+    ["reveal", reveal],
+  ]) {
+    const button = add(bar, "button", label);
+    button.onclick = async () => {
+      report.textContent = "";
+      button.disabled = true;
+      try {
+        await invoke("file_action", { path: node.rel, action });
+      } catch (e) {
+        report.textContent = String(e);
+      } finally {
+        button.disabled = false;
+      }
+    };
+  }
+}
+
+function jumpTo(index) {
+  const target = Math.floor(index / capacity);
+  if (page !== target) show(folder, target);
+  scene.focus(index % capacity, cards.length);
+}
+function stack(pages) {
+  const layer = $("#tiers");
+  layer.replaceChildren();
+  tiers = [];
+  document.body.classList.toggle("stacked", pages > 1);
+  // Only the two nearest rows on each side need DOM elements. No preview reads here.
+  for (const delta of [-2, -1, 1, 2]) {
+    const target = page + delta;
+    if (target < 0 || target >= pages) continue;
+    const start = target * capacity;
+    const row = add(layer, "div", "", "tier");
+    row.setAttribute("aria-label", "Row " + (target + 1));
+    row.classList.toggle("far", Math.abs(delta) > 1);
+    const buttons = items.slice(start, start + capacity).map((node, i) => {
+      const button = add(row, "button", "", "tile");
+      badge(button, node);
+      add(button, "span", node.name);
+      button.title = "Row " + (target + 1) + " · " + node.name;
+      button.onclick = () => jumpTo(start + i);
+      return button;
+    });
+    tiers.push({ delta, buttons });
+  }
+}
+
 function select(node) {
   if (node.children) {
     folder.page = page;
@@ -124,6 +290,7 @@ function select(node) {
   section.replaceChildren();
   add(section, "h2", node.name);
   add(section, "small", node.rel + "  ·  " + size(node.size));
+  actions(section, node);
   if (kind(node) === "file")
     add(section, "p", "No content preview for this file type.");
   else pending.unshift([add(section, "div", "Loading…"), node, true]);
@@ -149,7 +316,7 @@ const accents = {
   GO: "#5dddf3",
   JAVA: "#fc9264",
 };
-function card(node) {
+function badge(button, node, container = button) {
   const type = kind(node),
     ext =
       type === "folder"
@@ -157,8 +324,7 @@ function card(node) {
         : node.name.includes(".")
           ? node.name.split(".").pop().slice(0, 5).toUpperCase()
           : "FILE";
-  const button = add(world, "button", "", "card");
-  button.title = node.name;
+
   button.style.setProperty(
     "--accent",
     accents[ext] ??
@@ -166,6 +332,12 @@ function card(node) {
         type
       ],
   );
+  add(container, "span", ext, "tag");
+}
+function card(node) {
+  const type = kind(node);
+  const button = add(world, "button", "", "card");
+  button.title = node.name;
   const face = add(button, "span", "", "face"),
     box = add(face, "span", "", "preview");
   if (node.children) {
@@ -180,7 +352,7 @@ function card(node) {
     pending.push([box, node, false]);
   }
   const label = add(face, "span", "", "label");
-  add(label, "span", ext, "tag");
+  badge(button, node, label);
   add(label, "b", node.name);
   button.onclick = (e) => {
     if (!e.detail || !drag?.moved) select(node);
@@ -188,6 +360,10 @@ function card(node) {
   return button;
 }
 function show(dir, start = 0) {
+  const change = folder === dir ? Math.sign(start - page) : 0;
+  if (change) play("slide");
+  closeSearch();
+  search.value = "";
   keys.clear();
   jumping = false;
   zoom = 1;
@@ -203,9 +379,8 @@ function show(dir, start = 0) {
   folder = dir;
   $("#hub").textContent = dir.name;
   scene.home();
-  const items = [...dir.children.values()];
-  const capacity = 12,
-    pages = Math.max(1, Math.ceil(items.length / capacity));
+  items = [...dir.children.values()];
+  const pages = Math.max(1, Math.ceil(items.length / capacity));
   page = Math.max(0, Math.min(start, pages - 1));
   const names = [];
   for (let d = dir; d; d = d.parent) names.unshift(d.name);
@@ -217,7 +392,8 @@ function show(dir, start = 0) {
     (dir.truncated ? " · first 4,000 files" : "");
   $("#back").disabled = !dir.parent;
   $("#pages").style.display = pages > 1 ? "flex" : "none";
-  $("#page").textContent = page + 1 + " / " + pages;
+  $("#page").textContent = "Row " + (page + 1) + " / " + pages;
+  stack(pages);
   $("#prev").disabled = !page;
   $("#next").disabled = page === pages - 1;
   world.replaceChildren();
@@ -237,7 +413,14 @@ function show(dir, start = 0) {
   });
   pump();
   if (!items.length) notice("No visible files in this folder");
-  if (fx) world.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280 });
+  if (fx)
+    world.animate(
+      [
+        { opacity: 0.25, transform: "translateY(" + -change * 86 + "px)" },
+        { opacity: 1, transform: "translateY(0)" },
+      ],
+      { duration: 260, easing: "ease-out" },
+    );
 }
 $("#pick").onclick = async () => {
   const button = $("#pick");
@@ -331,6 +514,15 @@ $("#reset").onclick = () => {
   zoom = 1;
 };
 addEventListener("keydown", (e) => {
+  if (
+    !dialog.open &&
+    ((e.code === "KeyF" && (e.ctrlKey || e.metaKey)) || e.key === "/")
+  ) {
+    e.preventDefault();
+    search.focus();
+    search.select();
+    return;
+  }
   if (e.code === "F11" || (e.code === "Escape" && full && !dialog.open)) {
     e.preventDefault();
     if (!e.repeat) $("#full").click();
@@ -346,6 +538,8 @@ addEventListener("keydown", (e) => {
   }
   if (e.code === "KeyR") $("#reset").click();
   if (e.code === "Backspace") $("#back").click();
+  if (e.code === "ArrowUp" && items.length > capacity) $("#next").click();
+  if (e.code === "ArrowDown" && items.length > capacity) $("#prev").click();
   if (e.code === "PageDown") $("#next").click();
   if (e.code === "PageUp") $("#prev").click();
 });
@@ -355,7 +549,7 @@ addEventListener("blur", () => {
   drag = null;
 });
 main.onpointerdown = (e) => {
-  if (e.target.closest("#map,#left,#right")) return;
+  if (e.target.closest("#map,#left,#right,#tiers")) return;
   drag = { x: e.clientX, last: e.clientX, y: e.clientY, moved: false };
   e.target.setPointerCapture(e.pointerId);
 };
@@ -393,10 +587,12 @@ function render(f) {
   player.style.top = map.clientHeight / 2 - (radius * f[2]) / 540 + "px";
   links.clearRect(0, 0, w, h);
   const center = w / 2,
-    hub = h * 0.26;
+    hub = h * (tiers.length ? 0.37 : 0.26);
   // Project world bearings onto a panoramic strip, wrapping behind the camera.
   const spread = Math.min(Math.max(n, 6), 12);
-  const unit = Math.min(w / (w < 700 ? 1.55 : 3.75), h * 0.4) * zoom;
+  const unit =
+    Math.min(w / (w < 700 ? 1.55 : 3.75), h * (tiers.length ? 0.316 : 0.4)) *
+    zoom;
   const spacing = (unit * spread) / (2 * Math.PI);
   function project(el, a, d, ghost) {
     const x = center + a * spacing;
@@ -445,6 +641,30 @@ function render(f) {
     dot.style.top = 50 - (z / 540) * 40 + "%";
     project(cards[i], a, d, false);
   });
+  for (const { delta, buttons } of tiers) {
+    const far = Math.abs(delta) > 1;
+    const width = Math.min(208, w / (w < 700 ? 2.3 : 5.3)) * (far ? 0.86 : 1);
+    const y = h * (delta > 0 ? (far ? 0.225 : 0.295) : far ? 0.775 : 0.708);
+    buttons.forEach((el, i) => {
+      const angle = (2 * Math.PI * i) / buttons.length - f[3];
+      const a = Math.atan2(Math.sin(angle), Math.cos(angle));
+      const x =
+        center +
+        (a * width * 1.1 * Math.max(buttons.length, 6)) / (2 * Math.PI);
+      el.hidden =
+        Math.abs(a) > 2.8 || Math.abs(x - center) > center + width / 2;
+      if (el.hidden) return;
+      el.style.width = width + "px";
+      el.style.transform =
+        "translate(" +
+        x +
+        "px," +
+        (y - Math.min(1, a * a) * h * 0.014) +
+        "px) translate(-50%,-50%) perspective(650px) rotateY(" +
+        -a * 14 +
+        "deg)";
+    });
+  }
   ghosts.forEach((el, i) => {
     const a = (2 * Math.PI * (i + 0.5)) / ghosts.length - f[3];
     project(el, Math.atan2(Math.sin(a), Math.cos(a)), 540, true);
@@ -453,7 +673,10 @@ function render(f) {
 function frame(ms) {
   const held = (a, b) => Number(keys.has(a) || keys.has(b));
   const right = held("KeyD") - held("KeyA"),
-    forward = held("KeyW", "ArrowUp") - held("KeyS", "ArrowDown");
+    forward =
+      items.length > capacity
+        ? held("KeyW") - held("KeyS")
+        : held("KeyW", "ArrowUp") - held("KeyS", "ArrowDown");
   const turn = held("KeyE", "ArrowRight") - held("KeyQ", "ArrowLeft");
   const ptr = scene.frame(
     (ms - previous) / 1000,
@@ -467,7 +690,7 @@ function frame(ms) {
   previous = ms;
   jumping = false;
   render(f);
-  animate(ms / 1000, f, fx);
+  animate(ms / 1000, f, fx, page > 0);
   if ((right || forward) && !dialog.open) {
     const hit = points.findIndex(
       ([, distance], i) => distance < 116 && nodes[i].children,

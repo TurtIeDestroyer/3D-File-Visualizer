@@ -247,7 +247,7 @@ function turtle(x, y, scale, phase) {
   );
   g.restore();
 }
-export function animate(t, f, fx) {
+export function animate(t, f, fx, stacked) {
   g.clearRect(0, 0, w, h);
   if (fx) {
     for (const [x, y, s] of stars) {
@@ -276,6 +276,13 @@ export function animate(t, f, fx) {
     }
   }
   const x = w * (0.5 + f[4] / 1240),
-    y = h * (0.856 + f[5] / 1200) + f[1] * 0.26;
-  turtle(x, y, f[6] * Math.min(5, h / 178) * (1 + f[5] / 180), f[7]);
+    y =
+      h * ((stacked ? 0.888 : 0.856) + f[5] / (stacked ? 3000 : 1200)) +
+      f[1] * 0.26;
+  turtle(
+    x,
+    y,
+    f[6] * Math.min(5, h / (stacked ? 290 : 178)) * (1 + f[5] / 180),
+    f[7],
+  );
 }
