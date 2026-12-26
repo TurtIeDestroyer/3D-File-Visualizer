@@ -697,7 +697,7 @@ function render(f) {
   for (const { delta, buttons } of tiers) {
     const far = Math.abs(delta) > 1;
     const width = Math.min(208, w / (w < 700 ? 2.3 : 5.3)) * (far ? 0.86 : 1);
-    const y = h * (delta > 0 ? (far ? 0.225 : 0.295) : far ? 0.775 : 0.708);
+    const y = h * (delta > 0 ? (far ? 0.225 : 0.295) : far ? 0.749 : 0.687);
     buttons.forEach((el, i) => {
       const angle = (2 * Math.PI * i) / buttons.length - f[3];
       const a = Math.atan2(Math.sin(angle), Math.cos(angle));

@@ -1,4 +1,13 @@
+import { arena, palettes } from "./arenas.js";
 import { battle } from "./battle.js";
+
+let shuffled = "naples";
+function changeArena() {
+  if (document.querySelector("#theme").value !== "shuffle") return;
+  const options = Object.keys(palettes).filter((k) => k !== shuffled);
+  shuffled = options[Math.floor(Math.random() * options.length)];
+  paintSky();
+}
 const sky = document.querySelector("#sky"),
   life = document.querySelector("#life");
 const g = life.getContext("2d");
@@ -84,9 +93,14 @@ export function resize() {
     canvas.height = h * ratio;
     canvas.getContext("2d").scale(ratio, ratio);
   }
+  paintSky();
+}
+function paintSky() {
   const c = sky.getContext("2d");
-  const theme = document.querySelector("#theme").value;
+  const selection = document.querySelector("#theme").value;
+  const theme = selection === "shuffle" ? shuffled : selection;
   const [night, mid, glow, light, ridge, base, water] = {
+    ...palettes,
     violet: [
       "#06071c",
       "#251958",
@@ -152,8 +166,11 @@ export function resize() {
   }
   for (const [x, y, s] of stars)
     circle(c, x * w, y * h * 0.74, s * 0.21, "#eee9ffaa");
-  mountains(c, w, h, 0.73, 0.041, ridge, 2);
-  mountains(c, w, h, 0.77, 0.038, base, 5);
+  if (palettes[theme]) arena(c, theme, w, h);
+  else {
+    mountains(c, w, h, 0.73, 0.041, ridge, 2);
+    mountains(c, w, h, 0.77, 0.038, base, 5);
+  }
   const horizon = h * 0.795;
   c.save();
   c.translate(0, horizon);
@@ -276,7 +293,7 @@ export function animate(t, f, fx, stacked) {
       g.stroke();
     }
   }
-  if (fx) battle(g, w, h, t, stacked);
+  if (fx) battle(g, w, h, t, stacked, changeArena);
   const x = w * (0.5 + f[4] / 1240),
     y =
       h * ((stacked ? 0.888 : 0.856) + f[5] / (stacked ? 3000 : 1200)) +
